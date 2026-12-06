@@ -1,7 +1,7 @@
 // Guest / projector screen. View only: it shows what the admin window sends.
 import { useEffect, useState } from 'react';
 import { useGuestState, useNow } from './store.js';
-import { ROUND_INFO, isRunning, msLeft, ranking, rapidThemes } from './engine.js';
+import { ROUND_INFO, SUBJECTS, getRoundPool, subjectKey, subjectLabel, isRunning, msLeft, ranking, rapidThemes } from './engine.js';
 import { teamColor, imgSrc } from './util.js';
 import { enableSound, tickBeep, endBeep, buzzBeep, goodBeep, badBeep } from './sound.js';
 
@@ -24,6 +24,45 @@ function Waiting({ title, sub }) {
       {sub && <div className="proj-sub">{sub}</div>}
     </div>
   );
+}
+
+function RoundIntro({ round }) {
+  const info = ROUND_INFO[round];
+  const slogans = {
+    passive: ['Choose wisely. Think quickly.', 'Every number hides a new challenge.'],
+    visual: ['Look closely. Spot the clue.', 'One picture can change the scoreboard.'],
+    rapid: ['Fast minds. Faster answers.', 'How many can your team solve before time runs out?'],
+    buzzer: ['One question. One winning buzz.', 'Stay sharp and be first.'],
+  };
+  return <div className={'round-intro round-intro-' + round}><div className="intro-orbit">✦</div><div className="eyebrow">{info.title} · THE CHALLENGE BEGINS</div><div className="proj-title">{info.name}</div><div className="proj-sub">{(slogans[round] || [info.blurb])[0]}</div><div className="intro-rule" /><div className="intro-caption">{(slogans[round] || [info.blurb, ''])[1]}</div></div>;
+}
+
+function QuestionBoard({ state }) {
+  const round = state.game.round;
+  const info = ROUND_INFO[round];
+  const list = getRoundPool(state, round);
+  const used = state.game.progress[round].used || [];
+  const selectedSubject = state.game.selectedSubject;
+  const subjectQuestions = selectedSubject ? list.filter((q) => subjectKey(q.subject) === selectedSubject) : [];
+  const turns = selectedSubject ? state.game.progress[round].subjectTurns?.[selectedSubject] || 0 : 0;
+  const chooser = state.teams.find((t) => t.id === state.game.selectionTeamId);
+  return <div className={'question-board question-board-' + round}>
+    <header className="proj-top"><span>{info.title} · {info.name}</span><span>Subject selection</span></header>
+    {!selectedSubject ? <>
+      <div className="board-heading"><div className="eyebrow">NEXT TEAM, CHOOSE YOUR SUBJECT</div><div className="proj-sub">Every subject has its own question board</div></div>
+      <div className="projector-subject-grid">{SUBJECTS.map((subject) => {
+        const questions = list.filter((q) => subjectKey(q.subject) === subject.id);
+        const remaining = questions.filter((q) => !used.includes(q.id)).length;
+        const teamIndex = (state.game.progress[round].subjectTurns?.[subject.id] || 0) % Math.max(state.teams.length, 1);
+        const team = state.teams[teamIndex];
+        return <div key={subject.id} className={'projector-subject-card' + (!remaining ? ' used' : '')}><b>{subject.label}</b><span>{remaining} questions available</span>{team && <small>{team.name} picks</small>}</div>;
+      })}</div>
+    </> : <>
+      <div className="board-heading"><div className="eyebrow">YOUR TEAM'S TURN · {subjectLabel(selectedSubject)}</div><div className="board-team" style={{ color: teamColor(chooser?.id) }}>{chooser?.name || 'Choose a team'}</div><div className="proj-sub">Choose a question number</div></div>
+      <div className="projector-question-grid">{subjectQuestions.map((q, i) => <div key={q.id} className={'projector-question-number' + (used.includes(q.id) ? ' used' : '')}>{String(i + 1).padStart(2, '0')}{used.includes(q.id) && <small>✓ PLAYED</small>}</div>)}</div>
+      <div className="board-footer">{subjectQuestions.filter((q) => used.includes(q.id)).length} of {subjectQuestions.length} {subjectLabel(selectedSubject)} questions played</div>
+    </>}
+  </div>;
 }
 
 function QuestionBlock({ item }) {
@@ -69,7 +108,7 @@ function ActiveQuestion({ state, now }) {
   const round = game.round;
   const info = ROUND_INFO[round];
   const q = game.q;
-  const item = questions[round][q.index] || {};
+  const item = questions[round].find((question) => question.id === q.qid) || {};
   const ms = msLeft(q.timer, now);
   const secs = Math.ceil(ms / 1000);
   const live = q.phase === 'asking' && isRunning(q.timer);
@@ -107,7 +146,7 @@ function ActiveQuestion({ state, now }) {
         {q.phase === 'asking' && <Timer ms={ms} total={q.timer.total} running={live} />}
       </div>
       <QuestionBlock item={item} />
-      {q.revealed && item.answer && <div className="answer-reveal">Answer: {item.answer}</div>}
+      {q.revealed && (state.game.revealedAnswer || item.answer) && <div className="answer-reveal">Answer: {state.game.revealedAnswer || item.answer}</div>}
       <Status state={state} q={q} />
     </div>
   );
@@ -187,6 +226,17 @@ function Scoreboard({ state }) {
   );
 }
 
+function RoundScores({ state }) {
+  const round = state.game.round;
+  const info = ROUND_INFO[round];
+  const rows = ranking(state);
+  return <div className="proj-screen round-results">
+    <header className="proj-top"><span>ROUND COMPLETE</span><span>{info?.title}</span></header>
+    <div className="board-heading"><div className="eyebrow">THAT'S THE ROUND!</div><div className="proj-title">{info?.name} Scores</div><div className="proj-sub">Every point brings the trophy closer.</div></div>
+    <div className="round-results-grid">{rows.map((r, i) => <div key={r.team.id} className="round-result-card" style={{ borderColor: teamColor(r.team.id) }}><span className="rank">{i + 1}</span><span className="score-name" style={{ color: teamColor(r.team.id) }}>{r.team.name}</span><strong>{r[round]} <small>round points</small></strong><span className="round-total">Overall score: {r.total}</span></div>)}</div>
+  </div>;
+}
+
 function Winner({ state }) {
   const rows = ranking(state);
   if (!rows.length) return <Waiting title="No teams yet" />;
@@ -227,7 +277,10 @@ export default function Projector() {
   }, []);
 
   let body;
-  if (game.view === 'scoreboard') body = <Scoreboard state={state} />;
+  if (game.view === 'intro') body = <RoundIntro round={game.round} />;
+  else if (game.view === 'pick' && ['passive', 'visual'].includes(game.round)) body = <QuestionBoard state={state} />;
+  else if (game.view === 'roundScores') body = <RoundScores state={state} />;
+  else if (game.view === 'scoreboard') body = <Scoreboard state={state} />;
   else if (game.view === 'winner') body = <Winner state={state} />;
   else if (!game.round) {
     body = <Waiting title="Quiz Competition" sub={state.teams.length ? state.teams.map((t) => t.name).join('  ·  ') : 'Waiting for the quiz master…'} />;

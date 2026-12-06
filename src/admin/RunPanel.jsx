@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useNow } from '../store.js';
 import {
-  ROUND_KEYS, ROUND_INFO, msLeft, isRunning, scores,
-  selectRound, setView, startQuestion, markCorrect, markWrong, markNone, buzz, toggleReveal,
+  ROUND_KEYS, ROUND_INFO, SUBJECTS, subjectLabel, subjectKey, getRoundPool, msLeft, isRunning, scores,
+  selectRound, setView, beginRound, selectSubject, chooseQuestion, finishRound, startQuestion, markCorrect, markWrong, markNone, passQuestion, buzz, toggleReveal,
   togglePause, rapidThemes, rapidRemaining, rapidSelect, startRapid, rapidAnswer, rapidEnd, rapidNextTeam,
 } from '../engine.js';
 import { teamColor, imgSrc } from '../util.js';
@@ -14,7 +14,7 @@ function QuestionCard({ item, showAnswerLabel = true }) {
     <div className="qcard">
       {item.text && <div className="qcard-text">{item.text}</div>}
       {item.image && <img src={imgSrc(item.image)} alt="" />}
-      {showAnswerLabel && <div className="qcard-answer"><b>Answer (only you can see this):</b> {item.answer || '—'}</div>}
+      {showAnswerLabel && <div className="qcard-answer"><b>Answer (only you can see this):</b> {item.answer || 'â€”'}</div>}
     </div>
   );
 }
@@ -26,9 +26,9 @@ function TurnControls({ state, act, now }) {
   const round = game.round;
   const info = ROUND_INFO[round];
   const q = game.q;
-  const list = questions[round];
+  const list = getRoundPool(state, round);
   const p = game.progress[round];
-  const item = q && q.index != null ? list[q.index] : null;
+  const item = q ? list.find((question) => question.id === q.qid) : null;
   const isAsking = q && q.phase === 'asking';
   const nextStarter = teams.length ? teams[p.started % teams.length] : null;
   const team = q && teams.find((t) => t.id === q.teamId);
@@ -48,7 +48,7 @@ function TurnControls({ state, act, now }) {
             <p className="muted">Next question starts with <b style={{ color: teamColor(nextStarter.id) }}>{nextStarter.name}</b></p>
           )}
           <button className="btn primary big" disabled={p.next >= list.length || !teams.length} onClick={() => act(startQuestion)}>
-            {p.next >= list.length ? 'No more questions' : 'Next question ▶  (Enter)'}
+            {p.next >= list.length ? 'No more questions' : 'Next question â–¶  (Enter)'}
           </button>
         </div>
       )}
@@ -58,11 +58,11 @@ function TurnControls({ state, act, now }) {
           <div className="run-head">
             <b>Question {q.index + 1}</b>
             {isAsking && round !== 'buzzer' && team && (
-              <span className="turn-pill" style={{ background: teamColor(team.id) }}>{team.name}’s turn</span>
+              <span className="turn-pill" style={{ background: teamColor(team.id) }}>{team.name}â€™s turn</span>
             )}
-            {isAsking && buzzed && <span className="turn-pill" style={{ background: teamColor(buzzed.id) }}>🔔 {buzzed.name} buzzed</span>}
+            {isAsking && buzzed && <span className="turn-pill" style={{ background: teamColor(buzzed.id) }}>ðŸ”” {buzzed.name} buzzed</span>}
             <span className={'time-pill' + (secs(msLeft(q.timer, now)) <= 5 ? ' low' : '')}>
-              ⏱ {secs(msLeft(q.timer, now))}s{isAsking && !isRunning(q.timer) && !q.buzzTeamId ? ' (paused)' : ''}
+              â± {secs(msLeft(q.timer, now))}s{isAsking && !isRunning(q.timer) && !q.buzzTeamId ? ' (paused)' : ''}
             </span>
           </div>
           <QuestionCard item={item} />
@@ -73,9 +73,9 @@ function TurnControls({ state, act, now }) {
 
           {q.phase === 'resolved' && (
             <div className={'result-line ' + q.result}>
-              {q.result === 'correct' && `✓ Correct — ${(teams.find((t) => t.id === q.resultTeamId) || {}).name}`}
-              {q.result === 'wrong' && '✗ Wrong'}
-              {q.result === 'none' && '○ Not Answered'}
+              {q.result === 'correct' && `âœ“ Correct â€” ${(teams.find((t) => t.id === q.resultTeamId) || {}).name}`}
+              {q.result === 'wrong' && 'âœ— Wrong'}
+              {q.result === 'none' && 'â—‹ Not Answered'}
             </div>
           )}
 
@@ -89,7 +89,7 @@ function TurnControls({ state, act, now }) {
                   disabled={q.lockedOut.includes(t.id) || !!q.buzzTeamId || !isRunning(q.timer)}
                   onClick={() => act((s, n) => buzz(s, n, t.id))}
                 >
-                  <small>{i + 1}</small>{t.name}{q.lockedOut.includes(t.id) ? ' ✗' : ''}
+                  <small>{i + 1}</small>{t.name}{q.lockedOut.includes(t.id) ? ' âœ—' : ''}
                 </button>
               ))}
             </div>
@@ -97,13 +97,13 @@ function TurnControls({ state, act, now }) {
 
           {isAsking && (
             <div className="btn-row">
-              <button className="btn good" disabled={round === 'buzzer' && !q.buzzTeamId} onClick={() => act(markCorrect)}>✓ Correct (C)</button>
+              <button className="btn good" disabled={round === 'buzzer' && !q.buzzTeamId} onClick={() => act(markCorrect)}>âœ“ Correct (C)</button>
               <button className="btn bad" disabled={round === 'buzzer' && !q.buzzTeamId} onClick={() => act(markWrong)}>
-                ✗ Wrong (W){round === 'buzzer' ? ` ${state.settings.marks.buzzerWrong}` : ''}
+                âœ— Wrong (W){round === 'buzzer' ? ` ${state.settings.marks.buzzerWrong}` : ''}
               </button>
-              <button className="btn" onClick={() => act(markNone)}>○ Not answered (N)</button>
+              <button className="btn" onClick={() => act(markNone)}>â—‹ Not answered (N)</button>
               {!q.buzzTeamId && (
-                <button className="btn" onClick={() => act(togglePause)}>{isRunning(q.timer) ? '⏸ Pause (Space)' : '▶ Resume (Space)'}</button>
+                <button className="btn" onClick={() => act(togglePause)}>{isRunning(q.timer) ? 'â¸ Pause (Space)' : 'â–¶ Resume (Space)'}</button>
               )}
             </div>
           )}
@@ -111,6 +111,104 @@ function TurnControls({ state, act, now }) {
       )}
     </div>
   );
+}
+
+function ChoiceRoundControls({ state, act, now }) {
+  const { game, teams, questions, settings } = state;
+  const round = game.round;
+  const info = ROUND_INFO[round];
+  const list = getRoundPool(state, round);
+  const progress = game.progress[round];
+  const q = game.q;
+  const item = q && list.find((question) => question.id === q.qid);
+  const team = q && teams.find((t) => t.id === q.teamId);
+  const subject = game.selectedSubject;
+  const subjectList = subject ? list.filter((question) => subjectKey(question.subject) === subject) : [];
+  const subjectUsed = subjectList.filter((question) => progress.used.includes(question.id)).length;
+  const nextTeam = teams.find((t) => t.id === game.selectionTeamId);
+  const chooserMark = settings.marks[round + 'Choice'] ?? settings.marks[round];
+  const passMark = settings.marks[round + 'Pass'] ?? 5;
+
+  if (game.view === 'intro') return (
+    <div className="panel round-intro-admin">
+      <div className="eyebrow">{info.title} Â· GET READY</div>
+      <h2>{info.name}</h2><p className="muted">{info.blurb}</p>
+      <p>Team choice: <b>{chooserMark} points Â· {settings.choiceSeconds[round]} seconds</b><br />Passed question: <b>{passMark} points Â· {settings.passSeconds[round]} seconds</b></p>
+      <button className="btn primary big" onClick={() => act(beginRound)}>Show question numbers â–¶</button>
+    </div>
+  );
+
+  if (game.view === 'roundScores') return (
+    <div className="panel round-intro-admin">
+      <div className="eyebrow">ROUND COMPLETE</div><h2>{info.name} scores</h2>
+      <RoundScoreTable state={state} round={round} />
+      <button className="btn primary" onClick={() => act((s) => setView(s, 'pick'), { undoable: false })}>Back to question board</button>
+    </div>
+  );
+
+  if (q && q.phase === 'asking') return (
+    <div className="panel">
+      <div className="run-head"><h2>Question {q.index + 1}</h2><span className="turn-pill" style={{ background: teamColor(team?.id) }}>{team?.name}{q.passed ? ' Â· passed chance' : ' Â· team choice'}</span><span className={'time-pill' + (secs(msLeft(q.timer, now)) <= 5 ? ' low' : '')}>â± {secs(msLeft(q.timer, now))}s</span></div>
+      <QuestionCard item={item} />
+      <label className="check"><input type="checkbox" checked={!!q.revealed} onChange={() => act(toggleReveal)} /> Show the answer on the projector (R)</label>
+      <div className="btn-row">
+        <button className="btn good" onClick={() => act(markCorrect)}>âœ“ Correct +{q.passed ? passMark : chooserMark} (C)</button>
+        {!q.passed && <button className="btn" onClick={() => act((s, n) => passQuestion(s, n))}>Pass question â†’ {passMark} points for next team</button>}
+        <button className="btn bad" onClick={() => act(markWrong)}>âœ• Wrong (W)</button>
+        <button className="btn" onClick={() => act(markNone)}>â—‹ End without points (N)</button>
+        {!q.buzzTeamId && <button className="btn" onClick={() => act(togglePause)}>{isRunning(q.timer) ? 'â¸ Pause (Space)' : 'â–¶ Resume (Space)'}</button>}
+      </div>
+    </div>
+  );
+
+  if (!subject) return (
+    <div className="panel">
+      <div className="run-head"><div><h2>{info.name}: choose a subject</h2><p className="muted">Let the next team select a subject, then show its numbered questions.</p></div></div>
+      <div className="subject-pick-grid">
+        {SUBJECTS.map((item) => {
+          const pool = list.filter((question) => subjectKey(question.subject) === item.id);
+          const remaining = pool.filter((question) => !progress.used.includes(question.id)).length;
+          const turns = progress.subjectTurns?.[item.id] || 0;
+          const teamForSubject = teams[turns % teams.length];
+          return <button key={item.id} className="subject-choice-card" disabled={!remaining} onClick={() => act((s) => selectSubject(s, item.id), { undoable: false })}>
+            <b>{item.label}</b><span>{remaining} question{remaining === 1 ? '' : 's'} left</span><small>{teamForSubject ? `${teamForSubject.name} chooses next` : 'No teams'}</small>
+          </button>;
+        })}
+      </div>
+      <div className="btn-row"><button className="btn primary" disabled={!teams.length} onClick={() => act((s) => finishRound(s))}>Finish round &amp; show scores</button></div>
+    </div>
+  );
+
+  return (
+    <div className="panel">
+      <div className="run-head"><div><h2>{info.name}: {subjectLabel(subject)}</h2><p className="muted">{subjectUsed} of {subjectList.length} questions used. Let the highlighted team choose a number.</p></div><span className="turn-pill" style={{ background: teamColor(nextTeam?.id) }}>{nextTeam?.name}'s choice</span></div>
+      <button className="btn ghost small" onClick={() => act((s) => selectSubject(s, null), { undoable: false })}>← Change subject</button>
+      <div className="question-number-grid">
+        {subjectList.map((question, index) => {
+          const used = progress.used.includes(question.id);
+          return <button key={question.id} className="question-number" disabled={used} onClick={() => act((s, n) => chooseQuestion(s, question.id, n))}>{index + 1}{used && <small>✓</small>}</button>;
+        })}
+        {!list.length && <p className="muted">Add questions to this round first.</p>}
+      </div>
+      <div className="btn-row"><button className="btn primary" disabled={!teams.length} onClick={() => act((s) => finishRound(s))}>Finish round &amp; show scores</button></div>
+    </div>
+  );
+}
+
+function RoundScoreTable({ state, round }) {
+  const sc = scores(state);
+  return <div className="round-score-grid">{state.teams.map((t) => <div className="round-score-card" key={t.id}><span style={{ color: teamColor(t.id) }}>{t.name}</span><b>{sc[t.id][round]} pts</b></div>)}</div>;
+}
+
+function RoundIntroControls({ state, act }) {
+  const { round } = state.game;
+  const info = ROUND_INFO[round];
+  return <div className="panel round-intro-admin"><div className="eyebrow">{info.title} Â· GET READY</div><h2>{info.name}</h2><p className="muted">{info.blurb}</p><button className="btn primary big" onClick={() => act(beginRound)}>Start {info.name} â–¶</button></div>;
+}
+
+function CompletedRoundControls({ state, act }) {
+  const round = state.game.round;
+  return <div className="panel round-intro-admin"><div className="eyebrow">ROUND COMPLETE</div><h2>{ROUND_INFO[round].name} scores</h2><RoundScoreTable state={state} round={round} /><p className="muted">The projector is showing the round scoreboard. Select the next round when you are ready.</p></div>;
 }
 
 /* ---------- Round 3 ---------- */
@@ -122,7 +220,7 @@ function RapidControls({ state, act, now }) {
   const played = game.progress.rapid.played;
 
   if (!r || r.phase === 'select') {
-    const ready = r && r.teamId && r.theme && rapidRemaining(state, r.theme) > 0;
+          const ready = r && r.teamId && r.theme && rapidRemaining(state, r.theme, r.teamId) > 0;
     return (
       <div className="panel">
         <div className="run-head"><h2>{ROUND_INFO.rapid.title}: {ROUND_INFO.rapid.name}</h2></div>
@@ -131,7 +229,7 @@ function RapidControls({ state, act, now }) {
           <label className="field">
             <span>Team</span>
             <select value={(r && r.teamId) || ''} onChange={(e) => act((s) => rapidSelect(s, { teamId: e.target.value || null }), { undoable: false })}>
-              <option value="">Select team…</option>
+              <option value="">Select teamâ€¦</option>
               {teams.map((t) => <option key={t.id} value={t.id}>{t.name}{played.includes(t.id) ? ' (played)' : ''}</option>)}
             </select>
           </label>
@@ -141,15 +239,15 @@ function RapidControls({ state, act, now }) {
             <button
               key={t}
               className={'theme-btn' + (r && r.theme === t ? ' on' : '')}
-              disabled={rapidRemaining(state, t) <= 0}
+              disabled={rapidRemaining(state, t, r && r.teamId) <= 0}
               onClick={() => act((s) => rapidSelect(s, { theme: t }), { undoable: false })}
             >
-              {t}<small>{rapidRemaining(state, t)} left</small>
+              {t}<small>{rapidRemaining(state, t, r && r.teamId)} left for this team</small>
             </button>
           ))}
           {!themes.length && <p className="muted">No rapid-round questions yet. Add some in the Questions tab.</p>}
         </div>
-        <button className="btn primary big" disabled={!ready} onClick={() => act(startRapid)}>Start 1 minute ▶  (Enter)</button>
+        <button className="btn primary big" disabled={!ready} onClick={() => act(startRapid)}>Start 1 minute â–¶  (Enter)</button>
       </div>
     );
   }
@@ -163,7 +261,7 @@ function RapidControls({ state, act, now }) {
         <h2>{ROUND_INFO.rapid.title}: {r.theme}</h2>
         {team && <span className="turn-pill" style={{ background: teamColor(team.id) }}>{team.name}</span>}
         <span className={'time-pill' + (secs(msLeft(r.total, now)) <= 10 ? ' low' : '')}>
-          ⏱ {secs(msLeft(r.total, now))}s total{running && !isRunning(r.total) ? ' (paused)' : ''}
+          â± {secs(msLeft(r.total, now))}s total{running && !isRunning(r.total) ? ' (paused)' : ''}
         </span>
         {running && <span className="time-pill">next in {secs(msLeft(r.qt, now))}s</span>}
       </div>
@@ -171,17 +269,17 @@ function RapidControls({ state, act, now }) {
       {running && <QuestionCard item={item} />}
       {running && (
         <div className="btn-row">
-          <button className="btn good" onClick={() => act((s, n) => rapidAnswer(s, n, 'correct'))}>✓ Correct +{state.settings.marks.rapid} (C)</button>
-          <button className="btn bad" onClick={() => act((s, n) => rapidAnswer(s, n, 'wrong'))}>✗ Wrong (W)</button>
-          <button className="btn" onClick={() => act((s, n) => rapidAnswer(s, n, 'pass'))}>→ Pass (P)</button>
-          <button className="btn" onClick={() => act(togglePause)}>{isRunning(r.total) ? '⏸ Pause (Space)' : '▶ Resume (Space)'}</button>
+          <button className="btn good" onClick={() => act((s, n) => rapidAnswer(s, n, 'correct'))}>âœ“ Correct +{state.settings.marks.rapid} (C)</button>
+          <button className="btn bad" onClick={() => act((s, n) => rapidAnswer(s, n, 'wrong'))}>âœ— Wrong (W)</button>
+          <button className="btn" onClick={() => act((s, n) => rapidAnswer(s, n, 'pass'))}>â†’ Pass (P)</button>
+          <button className="btn" onClick={() => act(togglePause)}>{isRunning(r.total) ? 'â¸ Pause (Space)' : 'â–¶ Resume (Space)'}</button>
           <button className="btn ghost" onClick={() => act(rapidEnd)}>End turn now</button>
         </div>
       )}
       {r.phase === 'done' && (
         <>
-          <div className="result-line none">Time’s up — {r.correct} correct · {r.wrong} wrong · {r.passed} passed/skipped (marks: {r.correct * state.settings.marks.rapid})</div>
-          <button className="btn primary big" onClick={() => act(rapidNextTeam, { undoable: false })}>Next team ▶  (Enter)</button>
+          <div className="result-line none">Timeâ€™s up â€” {r.correct} correct Â· {r.wrong} wrong Â· {r.passed} passed/skipped (marks: {r.correct * state.settings.marks.rapid})</div>
+          <button className="btn primary big" onClick={() => act(rapidNextTeam, { undoable: false })}>Next team â–¶  (Enter)</button>
         </>
       )}
     </div>
@@ -203,6 +301,7 @@ export default function RunPanel({ state, act, undo, goTeams }) {
     const onKey = (e) => {
       const { game: g, teams: tm } = latest.current;
       const round = g.round;
+      if (['intro', 'roundScores', 'scoreboard', 'winner'].includes(g.view)) return;
       const tag = e.target && e.target.tagName;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || e.altKey || e.metaKey) return;
       const k = e.key.toLowerCase();
@@ -212,7 +311,7 @@ export default function RunPanel({ state, act, undo, goTeams }) {
       }
       let handled = true;
       if (round === 'rapid') {
-        if (k === 'enter') {
+        if (k === 'enter' && g.view === 'game') {
           const r = g.rapid;
           if (r && r.phase === 'done') act(rapidNextTeam, { undoable: false });
           else act(startRapid);
@@ -222,10 +321,11 @@ export default function RunPanel({ state, act, undo, goTeams }) {
         else if (k === ' ') act(togglePause);
         else handled = false;
       } else if (round) {
-        if (k === 'enter' || k === 'arrowright') act(startQuestion);
+        if ((k === 'enter' || k === 'arrowright') && !['passive', 'visual'].includes(round)) act(startQuestion);
         else if (k === 'c') act(markCorrect);
         else if (k === 'w') act(markWrong);
         else if (k === 'n') act(markNone);
+        else if (k === 'p' && ['passive', 'visual'].includes(round)) act(passQuestion);
         else if (k === 'r') act(toggleReveal);
         else if (k === ' ') act(togglePause);
         else if (round === 'buzzer' && /^[1-8]$/.test(k) && tm[Number(k) - 1]) {
@@ -263,14 +363,14 @@ export default function RunPanel({ state, act, undo, goTeams }) {
       <aside className="run-side">
         <h3>Rounds</h3>
         {ROUND_KEYS.map((r) => (
-          <button key={r} className={'round-btn' + (round === r && game.view === 'game' ? ' on' : '')} onClick={() => choose(r)}>
+          <button key={r} className={'round-btn' + (round === r && !['scoreboard', 'winner', 'roundScores'].includes(game.view) ? ' on' : '')} onClick={() => choose(r)}>
             <b>{ROUND_INFO[r].title}</b>
             <span>{ROUND_INFO[r].name}</span>
           </button>
         ))}
         <h3>Projector shows</h3>
         <div className="seg">
-          <button className={game.view === 'game' ? 'on' : ''} onClick={() => act((s) => setView(s, 'game'), { undoable: false })}>Quiz</button>
+          <button className={['game', 'intro', 'pick'].includes(game.view) ? 'on' : ''} onClick={() => act((s) => setView(s, 'game'), { undoable: false })}>Quiz</button>
           <button className={game.view === 'scoreboard' ? 'on' : ''} onClick={() => act((s) => setView(s, 'scoreboard'), { undoable: false })}>Scores</button>
           <button className={game.view === 'winner' ? 'on' : ''} onClick={() => act((s) => setView(s, 'winner'), { undoable: false })}>Winner</button>
         </div>
@@ -295,8 +395,11 @@ export default function RunPanel({ state, act, undo, goTeams }) {
             <p className="muted">Pick a round on the left. Keyboard keys are shown on the buttons.</p>
           </div>
         )}
-        {round && round !== 'rapid' && <TurnControls state={state} act={act} now={now} />}
-        {round === 'rapid' && <RapidControls state={state} act={act} now={now} />}
+        {round && ['intro', 'pick', 'game', 'roundScores'].includes(game.view) && ['passive', 'visual'].includes(round) && <ChoiceRoundControls state={state} act={act} now={now} />}
+        {round && game.view === 'intro' && !['passive', 'visual'].includes(round) && <RoundIntroControls state={state} act={act} />}
+        {round && game.view === 'roundScores' && <CompletedRoundControls state={state} act={act} />}
+        {round && round !== 'rapid' && !['passive', 'visual'].includes(round) && game.view === 'game' && <TurnControls state={state} act={act} now={now} />}
+        {round === 'rapid' && game.view === 'game' && <RapidControls state={state} act={act} now={now} />}
       </section>
     </div>
   );

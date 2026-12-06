@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ROUND_KEYS, ROUND_INFO, setSettings, resetRound, resetAllScores, loadSampleQuestions, initialState,
+  ROUND_KEYS, ROUND_INFO, SUBJECTS, MAX_TEAMS, setSettings, resetRound, resetAllScores, loadSampleQuestions, initialState,
 } from '../engine.js';
 import { downloadFile } from '../util.js';
 
@@ -28,10 +28,13 @@ function NumberField({ label, value, onCommit, min, hint }) {
 export default function SettingsPanel({ state, act, replace }) {
   const { settings } = state;
   const m = settings.marks;
+  const coreQuestionTarget = ['passive', 'visual', 'buzzer'].reduce((total, round) => total + Object.values(settings.questionCounts[round]).reduce((sum, count) => sum + Number(count || 0), 0), 0);
+  const rapidQuestionTarget = settings.maxTeams * Object.values(settings.questionCounts.rapid).reduce((sum, count) => sum + Number(count || 0), 0);
   const [pin, setPin] = useState(settings.adminPin);
   const fileRef = useRef(null);
   const set = (patch) => act((s) => setSettings(s, patch), { undoable: false });
   const setMarks = (patch) => set({ marks: patch });
+  const setQuestionCount = (round, subject, value) => set({ questionCounts: { [round]: { [subject]: value } } });
   const sure = (text, fn) => { if (window.confirm(text)) fn(); };
 
   const importBackup = async (e) => {
@@ -55,10 +58,12 @@ export default function SettingsPanel({ state, act, replace }) {
     <div className="settings">
       <div className="panel">
         <h3>Marks per correct answer</h3>
-        <p className="muted">Changes apply to the next answers. Marks already given stay as they were.</p>
+        <p className="muted">Changes apply to future answers. Previously awarded points stay unchanged.</p>
         <div className="field-row">
-          <NumberField label="Round 1 · Passive" value={m.passive} onCommit={(n) => setMarks({ passive: n })} />
-          <NumberField label="Round 2 · Visual" value={m.visual} onCommit={(n) => setMarks({ visual: n })} />
+          <NumberField label="Pass Round · team choice" value={m.passiveChoice} onCommit={(n) => setMarks({ passiveChoice: n })} />
+          <NumberField label="Pass Round · passed question" value={m.passivePass} onCommit={(n) => setMarks({ passivePass: n })} />
+          <NumberField label="Visual Round · team choice" value={m.visualChoice} onCommit={(n) => setMarks({ visualChoice: n })} />
+          <NumberField label="Visual Round · passed question" value={m.visualPass} onCommit={(n) => setMarks({ visualPass: n })} />
           <NumberField label="Round 3 · Rapid (each)" value={m.rapid} onCommit={(n) => setMarks({ rapid: n })} />
           <NumberField label="Round 4 · Buzzer correct" value={m.buzzerCorrect} onCommit={(n) => setMarks({ buzzerCorrect: n })} />
           <NumberField label="Round 4 · Buzzer wrong" value={m.buzzerWrong} onCommit={(n) => setMarks({ buzzerWrong: n })} hint="Use a negative number, e.g. -1" />
@@ -68,15 +73,41 @@ export default function SettingsPanel({ state, act, replace }) {
       <div className="panel">
         <h3>Timers (seconds)</h3>
         <div className="field-row">
-          <NumberField label="Rounds 1–2: time per team" min={1} value={settings.turnSeconds} onCommit={(n) => set({ turnSeconds: n })} />
+          <NumberField label="Pass Round · team choice" min={1} value={settings.choiceSeconds.passive} onCommit={(n) => set({ choiceSeconds: { passive: n } })} />
+          <NumberField label="Pass Round · passed question" min={1} value={settings.passSeconds.passive} onCommit={(n) => set({ passSeconds: { passive: n } })} />
+          <NumberField label="Visual Round · team choice" min={1} value={settings.choiceSeconds.visual} onCommit={(n) => set({ choiceSeconds: { visual: n } })} />
+          <NumberField label="Visual Round · passed question" min={1} value={settings.passSeconds.visual} onCommit={(n) => set({ passSeconds: { visual: n } })} />
           <NumberField label="Round 3: total time per team" min={5} value={settings.rapidTotalSeconds} onCommit={(n) => set({ rapidTotalSeconds: n })} />
           <NumberField label="Round 3: wait before next question" min={1} value={settings.rapidQuestionSeconds} onCommit={(n) => set({ rapidQuestionSeconds: n })} />
           <NumberField label="Round 4: time to buzz" min={1} value={settings.buzzerSeconds} onCommit={(n) => set({ buzzerSeconds: n })} />
         </div>
-        <label className="check">
-          <input type="checkbox" checked={settings.wrongPassesToNext} onChange={(e) => set({ wrongPassesToNext: e.target.checked })} />
-          Rounds 1–2: a wrong answer passes the question to the next team (otherwise the question ends)
-        </label>
+      </div>
+
+      <div className="panel">
+        <h3>Competition size</h3>
+        <div className="field-row">
+          <NumberField label="Maximum teams" min={1} value={settings.maxTeams} onCommit={(n) => set({ maxTeams: Math.min(MAX_TEAMS, n) })} hint={`The app supports up to ${MAX_TEAMS} teams.`} />
+        </div>
+        <p className="muted">Rapid theme availability is shared across teams. Questions are not repeated; each team's cap is configured by subject below.</p>
+      </div>
+
+      <div className="panel">
+        <h3>Question targets by round and subject</h3>
+        <p className="muted">Set subject counts for each round. Rapid counts are per team; its bank should hold the count multiplied by the maximum teams when you want no repeats.</p>
+        {[
+          ['passive', 'Pass Round'], ['visual', 'Visual Round'], ['rapid', 'Rapid Round · per team'], ['buzzer', 'Buzzer Round'],
+        ].map(([round, label]) => (
+          <div className="quota-section" key={round}>
+            <h4>{label}</h4>
+            <div className="field-row quota-grid">
+              {SUBJECTS.map((subject) => <NumberField key={subject.id} label={subject.label} min={0} value={settings.questionCounts[round][subject.id]} onCommit={(n) => setQuestionCount(round, subject.id, n)} />)}
+            </div>
+            <p className="hint">{round === 'rapid' ? `Questions per team: ${Object.values(settings.questionCounts[round]).reduce((sum, count) => sum + Number(count || 0), 0)} · full unique pool for ${settings.maxTeams} teams: ${Object.values(settings.questionCounts[round]).reduce((sum, count) => sum + Number(count || 0), 0) * settings.maxTeams}` : `Questions selected for this round: ${Object.values(settings.questionCounts[round]).reduce((sum, count) => sum + Number(count || 0), 0)}`}</p>
+          </div>
+        ))}
+        <div className="note">
+          Full-capacity plan: {coreQuestionTarget} Pass/Visual/Buzzer questions + {rapidQuestionTarget} unique Rapid questions = <b>{coreQuestionTarget + rapidQuestionTarget} total</b>. With the defaults, that is 60 Pass + 60 Visual + 12 Buzzer + 450 Rapid = 582 questions. Rapid needs {settings.maxTeams * settings.questionCounts.rapid.telugu} Telugu questions (and the same multiplier for each other subject) if every team chooses the same theme and questions cannot repeat between teams.
+        </div>
       </div>
 
       <div className="panel">

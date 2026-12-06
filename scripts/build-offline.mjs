@@ -14,7 +14,7 @@ await build({
   outfile: 'offline/app.js',
   jsx: 'automatic',
   loader: { '.js': 'jsx' },
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{}' },
   logLevel: 'info',
 });
 

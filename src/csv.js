@@ -34,12 +34,16 @@ export function csvToQuestionRows(text) {
   const iQ = col('question', 'text');
   const iA = col('answer');
   const iImg = col('image', 'img');
+  const iSubject = col('subject', 'category');
+  const iType = col('type', 'question_type');
   return rows.slice(1).map((r) => ({
     round: iRound >= 0 ? (r[iRound] || '').trim().toLowerCase() : '',
     theme: iTheme >= 0 ? (r[iTheme] || '').trim() : '',
     text: iQ >= 0 ? (r[iQ] || '').trim() : '',
     answer: iA >= 0 ? (r[iA] || '').trim() : '',
     image: iImg >= 0 ? (r[iImg] || '').trim() : '',
+    subject: iSubject >= 0 ? (r[iSubject] || '').trim().toLowerCase() : '',
+    type: iType >= 0 ? (r[iType] || '').trim().toLowerCase() : '',
   }));
 }
 
@@ -49,10 +53,10 @@ const esc = (v) => {
 };
 
 export function questionsToCSV(questions) {
-  const lines = ['round,theme,question,answer,image'];
+  const lines = ['round,subject,type,theme,question,answer,image'];
   for (const round of ['passive', 'visual', 'rapid', 'buzzer']) {
     for (const q of questions[round] || []) {
-      lines.push([round, q.theme || '', q.text || '', q.answer || '', q.image || ''].map(esc).join(','));
+      lines.push([round === 'passive' ? 'pass' : round, q.subject || '', q.type || '', q.theme || '', q.text || '', q.answer || '', q.image || ''].map(esc).join(','));
     }
   }
   return lines.join('\r\n');

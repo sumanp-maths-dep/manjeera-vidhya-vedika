@@ -3,13 +3,14 @@ import { teamColor } from '../util.js';
 
 export default function TeamsPanel({ state, act }) {
   const { teams } = state;
+  const maxTeams = Math.min(MAX_TEAMS, state.settings.maxTeams || MAX_TEAMS);
   return (
     <div>
       <div className="run-head">
         <h2>Teams</h2>
-        <span className="muted">{teams.length} / {MAX_TEAMS} registered · up to {MAX_MEMBERS} members each</span>
+        <span className="muted">{teams.length} / {maxTeams} registered · up to {MAX_MEMBERS} members each</span>
         <div className="grow" />
-        <button className="btn primary" disabled={teams.length >= MAX_TEAMS} onClick={() => act(addTeam)}>+ Add team</button>
+        <button className="btn primary" disabled={teams.length >= maxTeams} onClick={() => act(addTeam)}>+ Add team</button>
       </div>
       {!teams.length && <div className="panel muted">No teams yet. Press “Add team”. Teams play in the order A, B, C…</div>}
       <div className="team-grid">

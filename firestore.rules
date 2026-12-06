@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function role() {
+      return signedIn()
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+        : null;
+    }
+
+    function isStaff() {
+      return role() in ['admin', 'teacher'];
+    }
+
+    function isAdmin() {
+      return role() == 'admin';
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      // Roles are assigned by an owner in Firebase Console, never from the public client.
+      allow write: if false;
+    }
+
+    match /events/{eventId} {
+      allow read: if eventId == 'current';
+      allow write: if eventId == 'current' && isAdmin();
+    }
+
+    match /questions/{questionId} {
+      allow read: if resource.data.published == true || isStaff();
+      allow create: if isStaff()
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.round in ['passive', 'visual', 'rapid', 'buzzer']
+        && request.resource.data.subject in ['telugu', 'hindi', 'english', 'maths', 'science', 'social']
+        && request.resource.data.type in ['text', 'image'];
+      allow update: if isStaff()
+        && (isAdmin() || resource.data.authorUid == request.auth.uid)
+        && request.resource.data.authorUid == resource.data.authorUid;
+      allow delete: if isStaff() && (isAdmin() || resource.data.authorUid == request.auth.uid);
+    }
+
+    match /questionAnswers/{questionId} {
+      allow read: if isStaff();
+      allow create: if isStaff() && request.resource.data.authorUid == request.auth.uid;
+      allow update: if isStaff()
+        && (isAdmin() || resource.data.authorUid == request.auth.uid)
+        && request.resource.data.authorUid == resource.data.authorUid;
+      allow delete: if isStaff() && (isAdmin() || resource.data.authorUid == request.auth.uid);
+    }
+  }
+}

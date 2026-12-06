@@ -6,7 +6,7 @@ export const teamColor = (id) => TEAM_COLORS[Math.max(0, IDS.indexOf(id))] || '#
 // Image names refer to files in the "images" folder next to index.html.
 export function imgSrc(v) {
   if (!v) return '';
-  if (/^(https?:|data:|\/)/i.test(v)) return v;
+  if (/^(https?:|data:|blob:|\/)/i.test(v)) return v;
   return 'images/' + v;
 }
 
