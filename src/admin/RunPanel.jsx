@@ -14,7 +14,7 @@ function QuestionCard({ item, showAnswerLabel = true }) {
     <div className="qcard">
       {item.text && <div className="qcard-text">{item.text}</div>}
       {item.image && <img src={imgSrc(item.image)} alt="" />}
-      {showAnswerLabel && <div className="qcard-answer"><b>Answer (only you can see this):</b> {item.answer || 'â€”'}</div>}
+      {showAnswerLabel && <div className="qcard-answer"><b>Answer (only you can see this):</b> {item.answer || '—'}</div>}
     </div>
   );
 }
@@ -48,7 +48,7 @@ function TurnControls({ state, act, now }) {
             <p className="muted">Next question starts with <b style={{ color: teamColor(nextStarter.id) }}>{nextStarter.name}</b></p>
           )}
           <button className="btn primary big" disabled={p.next >= list.length || !teams.length} onClick={() => act(startQuestion)}>
-            {p.next >= list.length ? 'No more questions' : 'Next question â–¶  (Enter)'}
+            {p.next >= list.length ? 'No more questions' : 'Next question (Enter)'}
           </button>
         </div>
       )}
@@ -58,11 +58,11 @@ function TurnControls({ state, act, now }) {
           <div className="run-head">
             <b>Question {q.index + 1}</b>
             {isAsking && round !== 'buzzer' && team && (
-              <span className="turn-pill" style={{ background: teamColor(team.id) }}>{team.name}â€™s turn</span>
+              <span className="turn-pill" style={{ background: teamColor(team.id) }}>{team.name}'s turn</span>
             )}
-            {isAsking && buzzed && <span className="turn-pill" style={{ background: teamColor(buzzed.id) }}>ðŸ”” {buzzed.name} buzzed</span>}
+            {isAsking && buzzed && <span className="turn-pill" style={{ background: teamColor(buzzed.id) }}>{buzzed.name} buzzed</span>}
             <span className={'time-pill' + (secs(msLeft(q.timer, now)) <= 5 ? ' low' : '')}>
-              â± {secs(msLeft(q.timer, now))}s{isAsking && !isRunning(q.timer) && !q.buzzTeamId ? ' (paused)' : ''}
+              {secs(msLeft(q.timer, now))}s{isAsking && !isRunning(q.timer) && !q.buzzTeamId ? ' (paused)' : ''}
             </span>
           </div>
           <QuestionCard item={item} />
@@ -73,9 +73,9 @@ function TurnControls({ state, act, now }) {
 
           {q.phase === 'resolved' && (
             <div className={'result-line ' + q.result}>
-              {q.result === 'correct' && `âœ“ Correct â€” ${(teams.find((t) => t.id === q.resultTeamId) || {}).name}`}
-              {q.result === 'wrong' && 'âœ— Wrong'}
-              {q.result === 'none' && 'â—‹ Not Answered'}
+              {q.result === 'correct' && `Correct — ${(teams.find((t) => t.id === q.resultTeamId) || {}).name}`}
+              {q.result === 'wrong' && 'Wrong'}
+              {q.result === 'none' && 'Not answered'}
             </div>
           )}
 
@@ -89,7 +89,7 @@ function TurnControls({ state, act, now }) {
                   disabled={q.lockedOut.includes(t.id) || !!q.buzzTeamId || !isRunning(q.timer)}
                   onClick={() => act((s, n) => buzz(s, n, t.id))}
                 >
-                  <small>{i + 1}</small>{t.name}{q.lockedOut.includes(t.id) ? ' âœ—' : ''}
+                  <small>{i + 1}</small>{t.name}{q.lockedOut.includes(t.id) ? ' (locked out)' : ''}
                 </button>
               ))}
             </div>
@@ -97,13 +97,13 @@ function TurnControls({ state, act, now }) {
 
           {isAsking && (
             <div className="btn-row">
-              <button className="btn good" disabled={round === 'buzzer' && !q.buzzTeamId} onClick={() => act(markCorrect)}>âœ“ Correct (C)</button>
+              <button className="btn good" disabled={round === 'buzzer' && !q.buzzTeamId} onClick={() => act(markCorrect)}>Correct (C)</button>
               <button className="btn bad" disabled={round === 'buzzer' && !q.buzzTeamId} onClick={() => act(markWrong)}>
-                âœ— Wrong (W){round === 'buzzer' ? ` ${state.settings.marks.buzzerWrong}` : ''}
+                Wrong (W){round === 'buzzer' ? ` ${state.settings.marks.buzzerWrong}` : ''}
               </button>
-              <button className="btn" onClick={() => act(markNone)}>â—‹ Not answered (N)</button>
+              <button className="btn" onClick={() => act(markNone)}>Not answered (N)</button>
               {!q.buzzTeamId && (
-                <button className="btn" onClick={() => act(togglePause)}>{isRunning(q.timer) ? 'â¸ Pause (Space)' : 'â–¶ Resume (Space)'}</button>
+                <button className="btn" onClick={() => act(togglePause)}>{isRunning(q.timer) ? 'Pause' : 'Resume'} (Spacebar)</button>
               )}
             </div>
           )}
@@ -134,7 +134,7 @@ function ChoiceRoundControls({ state, act, now }) {
       <div className="eyebrow">{info.title} Â· GET READY</div>
       <h2>{info.name}</h2><p className="muted">{info.blurb}</p>
       <p>Team choice: <b>{chooserMark} points Â· {settings.choiceSeconds[round]} seconds</b><br />Passed question: <b>{passMark} points Â· {settings.passSeconds[round]} seconds</b></p>
-      <button className="btn primary big" onClick={() => act(beginRound)}>Show question numbers â–¶</button>
+      <button className="btn primary big" onClick={() => act(beginRound)}>Show question numbers</button>
     </div>
   );
 
@@ -148,15 +148,15 @@ function ChoiceRoundControls({ state, act, now }) {
 
   if (q && q.phase === 'asking') return (
     <div className="panel">
-      <div className="run-head"><h2>Question {q.index + 1}</h2><span className="turn-pill" style={{ background: teamColor(team?.id) }}>{team?.name}{q.passed ? ' Â· passed chance' : ' Â· team choice'}</span><span className={'time-pill' + (secs(msLeft(q.timer, now)) <= 5 ? ' low' : '')}>â± {secs(msLeft(q.timer, now))}s</span></div>
+      <div className="run-head"><h2>Question {q.index + 1}</h2><span className="turn-pill" style={{ background: teamColor(team?.id) }}>{team?.name}{q.passed ? ' · passed chance' : ' · team choice'}</span><span className={'time-pill' + (secs(msLeft(q.timer, now)) <= 5 ? ' low' : '')}>{secs(msLeft(q.timer, now))}s</span></div>
       <QuestionCard item={item} />
       <label className="check"><input type="checkbox" checked={!!q.revealed} onChange={() => act(toggleReveal)} /> Show the answer on the projector (R)</label>
       <div className="btn-row">
-        <button className="btn good" onClick={() => act(markCorrect)}>âœ“ Correct +{q.passed ? passMark : chooserMark} (C)</button>
-        {!q.passed && <button className="btn" onClick={() => act((s, n) => passQuestion(s, n))}>Pass question â†’ {passMark} points for next team</button>}
-        <button className="btn bad" onClick={() => act(markWrong)}>âœ• Wrong (W)</button>
-        <button className="btn" onClick={() => act(markNone)}>â—‹ End without points (N)</button>
-        {!q.buzzTeamId && <button className="btn" onClick={() => act(togglePause)}>{isRunning(q.timer) ? 'â¸ Pause (Space)' : 'â–¶ Resume (Space)'}</button>}
+        <button className="btn good" onClick={() => act(markCorrect)}>Correct +{q.passed ? passMark : chooserMark} (C)</button>
+        {!q.passed && <button className="btn" onClick={() => act((s, n) => passQuestion(s, n))}>Pass question: {passMark} points for next team</button>}
+        <button className="btn bad" onClick={() => act(markWrong)}>Wrong (W)</button>
+        <button className="btn" onClick={() => act(markNone)}>End without points (N)</button>
+        {!q.buzzTeamId && <button className="btn" onClick={() => act(togglePause)}>{isRunning(q.timer) ? 'Pause' : 'Resume'} (Spacebar)</button>}
       </div>
     </div>
   );
@@ -203,7 +203,7 @@ function RoundScoreTable({ state, round }) {
 function RoundIntroControls({ state, act }) {
   const { round } = state.game;
   const info = ROUND_INFO[round];
-  return <div className="panel round-intro-admin"><div className="eyebrow">{info.title} Â· GET READY</div><h2>{info.name}</h2><p className="muted">{info.blurb}</p><button className="btn primary big" onClick={() => act(beginRound)}>Start {info.name} â–¶</button></div>;
+  return <div className="panel round-intro-admin"><div className="eyebrow">{info.title} · GET READY</div><h2>{info.name}</h2><p className="muted">{info.blurb}</p><button className="btn primary big" onClick={() => act(beginRound)}>Start {info.name}</button></div>;
 }
 
 function CompletedRoundControls({ state, act }) {
@@ -229,7 +229,7 @@ function RapidControls({ state, act, now }) {
           <label className="field">
             <span>Team</span>
             <select value={(r && r.teamId) || ''} onChange={(e) => act((s) => rapidSelect(s, { teamId: e.target.value || null }), { undoable: false })}>
-              <option value="">Select teamâ€¦</option>
+              <option value="">Select team...</option>
               {teams.map((t) => <option key={t.id} value={t.id}>{t.name}{played.includes(t.id) ? ' (played)' : ''}</option>)}
             </select>
           </label>
@@ -247,7 +247,7 @@ function RapidControls({ state, act, now }) {
           ))}
           {!themes.length && <p className="muted">No rapid-round questions yet. Add some in the Questions tab.</p>}
         </div>
-        <button className="btn primary big" disabled={!ready} onClick={() => act(startRapid)}>Start 1 minute â–¶  (Enter)</button>
+        <button className="btn primary big" disabled={!ready} onClick={() => act(startRapid)}>Start 1 minute (Enter)</button>
       </div>
     );
   }
@@ -261,7 +261,7 @@ function RapidControls({ state, act, now }) {
         <h2>{ROUND_INFO.rapid.title}: {r.theme}</h2>
         {team && <span className="turn-pill" style={{ background: teamColor(team.id) }}>{team.name}</span>}
         <span className={'time-pill' + (secs(msLeft(r.total, now)) <= 10 ? ' low' : '')}>
-          â± {secs(msLeft(r.total, now))}s total{running && !isRunning(r.total) ? ' (paused)' : ''}
+          {secs(msLeft(r.total, now))}s total{running && !isRunning(r.total) ? ' (paused)' : ''}
         </span>
         {running && <span className="time-pill">next in {secs(msLeft(r.qt, now))}s</span>}
       </div>
@@ -269,17 +269,17 @@ function RapidControls({ state, act, now }) {
       {running && <QuestionCard item={item} />}
       {running && (
         <div className="btn-row">
-          <button className="btn good" onClick={() => act((s, n) => rapidAnswer(s, n, 'correct'))}>âœ“ Correct +{state.settings.marks.rapid} (C)</button>
-          <button className="btn bad" onClick={() => act((s, n) => rapidAnswer(s, n, 'wrong'))}>âœ— Wrong (W)</button>
-          <button className="btn" onClick={() => act((s, n) => rapidAnswer(s, n, 'pass'))}>â†’ Pass (P)</button>
-          <button className="btn" onClick={() => act(togglePause)}>{isRunning(r.total) ? 'â¸ Pause (Space)' : 'â–¶ Resume (Space)'}</button>
+          <button className="btn good" onClick={() => act((s, n) => rapidAnswer(s, n, 'correct'))}>Correct +{state.settings.marks.rapid} (C)</button>
+          <button className="btn bad" onClick={() => act((s, n) => rapidAnswer(s, n, 'wrong'))}>Wrong (W)</button>
+          <button className="btn" onClick={() => act((s, n) => rapidAnswer(s, n, 'pass'))}>Pass (P)</button>
+          <button className="btn" onClick={() => act(togglePause)}>{isRunning(r.total) ? 'Pause' : 'Resume'} (Spacebar)</button>
           <button className="btn ghost" onClick={() => act(rapidEnd)}>End turn now</button>
         </div>
       )}
       {r.phase === 'done' && (
         <>
-          <div className="result-line none">Timeâ€™s up â€” {r.correct} correct Â· {r.wrong} wrong Â· {r.passed} passed/skipped (marks: {r.correct * state.settings.marks.rapid})</div>
-          <button className="btn primary big" onClick={() => act(rapidNextTeam, { undoable: false })}>Next team â–¶  (Enter)</button>
+          <div className="result-line none">Time's up — {r.correct} correct · {r.wrong} wrong · {r.passed} passed/skipped (marks: {r.correct * state.settings.marks.rapid})</div>
+          <button className="btn primary big" onClick={() => act(rapidNextTeam, { undoable: false })}>Next team (Enter)</button>
         </>
       )}
     </div>
